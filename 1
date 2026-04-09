@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <process id="Process_1" isExecutable="false">
+    <!-- Пул Заказчик (свёрнутый) -->
+    <participant id="CustomerPool" name="Заказчик" processRef="Process_1" />
+    
+    <!-- Стартовое событие: ТЗ от заказчика -->
+    <startEvent id="StartEvent_TZ" name="Получено ТЗ" />
+    
+    <!-- Конструкторский отдел (дорожка) -->
+    <lane id="Lane_Design" name="Конструкторский отдел" />
+    <lane id="Lane_NormControl" name="Нормоконтроль" />
+    <lane id="Lane_Management" name="Руководство" />
+    
+    <!-- Задачи в конструкторском отделе -->
+    <task id="Task_DevelopProject" name="Разработка проекта" laneRef="Lane_Design" />
+    <task id="Task_CreateDocs" name="Создание комплекта КД" laneRef="Lane_Design" />
+    
+    <!-- Параллельные проверки в нормоконтроле -->
+    <parallelGateway id="Parallel_Split" name="Параллельная проверка" />
+    <task id="Task_CheckGraphics" name="Проверка графики" laneRef="Lane_NormControl" />
+    <task id="Task_CheckSpecs" name="Проверка спецификаций" laneRef="Lane_NormControl" />
+    <task id="Task_CheckExplDocs" name="Проверка эксплуатационных документов" laneRef="Lane_NormControl" />
+    <parallelGateway id="Parallel_Join" name="Сведение проверок" />
+    
+    <!-- Шлюз принятия решения -->
+    <exclusiveGateway id="Gateway_NoErrors" name="Есть замечания?" />
+    
+    <!-- Поток без ошибок -->
+    <sequenceFlow id="Flow_ToManagement" sourceRef="Gateway_NoErrors" targetRef="Task_ApproveByManager" />
+    
+    <!-- Поток с ошибками - запуск подпроцесса 1 -->
+    <intermediateCatchEvent id="ErrorEvent_Norm" name="Выявлены замечания" />
+    <subProcess id="SubProcess_CorrectionByNorm" name="Корректировка по замечаниям нормоконтроля">
+      <task id="SubTask_AnalyzeRemarks" name="Анализ замечаний" />
+      <task id="SubTask_FixGraphics" name="Правка графики" />
+      <task id="SubTask_FixSpecs" name="Правка спецификаций" />
+      <task id="SubTask_FixTexts" name="Правка текстовых документов" />
+      <parallelGateway id="SubParallel_JoinFix" name="Сведение правок" />
+      <task id="SubTask_InternalCheck" name="Внутренняя проверка конструктором" />
+      <exclusiveGateway id="SubGateway_Return" name="Готово?" />
+      <sequenceFlow id="SubFlow_ReturnToNorm" sourceRef="SubGateway_Return" targetRef="Parallel_Split" />
+    </subProcess>
+    
+    <!-- Утверждение руководством -->
+    <task id="Task_ApproveByManager" name="Утверждение КД" laneRef="Lane_Management" />
+    <endEvent id="EndEvent_Approved" name="Документация утверждена" />
+    
+    <!-- Редкий случай: возврат руководством - подпроцесс 2 -->
+    <intermediateCatchEvent id="ErrorEvent_ManagerReturn" name="Возврат руководством" />
+    <subProcess id="SubProcess_ManagerRevision" name="Доработка по решению руководства">
+      <task id="SubTask_IssueReturnTask" name="Формирование задания на доработку" />
+      <task id="SubTask_AgreeWithCustomer" name="Согласование с заказчиком" />
+      <task id="SubTask_ReworkDesign" name="Повторная разработка изменённых разделов" />
+      <sequenceFlow id="SubFlow_BackToNorm" sourceRef="SubTask_ReworkDesign" targetRef="Parallel_Split" />
+    </subProcess>
+    
+    <!-- Запрос заказчика на правки - подпроцесс 3 -->
+    <messageIntermediateCatchEvent id="MessageEvent_CustomerChange" name="Запрос на изменение от заказчика" messageRef="CustomerChangeRequest" />
+    <subProcess id="SubProcess_CustomerCorrection" name="Корректировка по требованию заказчика">
+      <task id="SubTask_RegisterRequest" name="Регистрация запроса" />
+      <task id="SubTask_AnalyzeImpact" name="Анализ влияния изменений" />
+      <exclusiveGateway id="SubGateway_MajorMinor" name="Тривиальные / значительные?" />
+      <task id="SubTask_MinorFix" name="Незначительные правки" />
+      <task id="SubTask_MajorAgree" name="Согласование с руководством и заказчиком" />
+      <task id="SubTask_FullCycle" name="Полный цикл разработки и проверки" />
+      <sequenceFlow id="SubFlow_MinorToNorm" sourceRef="SubTask_MinorFix" targetRef="Parallel_Split" />
+      <sequenceFlow id="SubFlow_MajorToFull" sourceRef="SubTask_MajorAgree" targetRef="SubTask_FullCycle" />
+    </subProcess>
+    
+    <!-- Связи -->
+    <sequenceFlow id="Flow_StartToDevelop" sourceRef="StartEvent_TZ" targetRef="Task_DevelopProject" />
+    <sequenceFlow id="Flow_DevelopToCreate" sourceRef="Task_DevelopProject" targetRef="Task_CreateDocs" />
+    <sequenceFlow id="Flow_CreateToParallel" sourceRef="Task_CreateDocs" targetRef="Parallel_Split" />
+    <sequenceFlow id="Flow_ParallelSplitToCheck1" sourceRef="Parallel_Split" targetRef="Task_CheckGraphics" />
+    <sequenceFlow id="Flow_ParallelSplitToCheck2" sourceRef="Parallel_Split" targetRef="Task_CheckSpecs" />
+    <sequenceFlow id="Flow_ParallelSplitToCheck3" sourceRef="Parallel_Split" targetRef="Task_CheckExplDocs" />
+    <sequenceFlow id="Flow_Check1ToJoin" sourceRef="Task_CheckGraphics" targetRef="Parallel_Join" />
+    <sequenceFlow id="Flow_Check2ToJoin" sourceRef="Task_CheckSpecs" targetRef="Parallel_Join" />
+    <sequenceFlow id="Flow_Check3ToJoin" sourceRef="Task_CheckExplDocs" targetRef="Parallel_Join" />
+    <sequenceFlow id="Flow_JoinToGateway" sourceRef="Parallel_Join" targetRef="Gateway_NoErrors" />
+    <sequenceFlow id="Flow_ErrorToSubprocess" sourceRef="Gateway_NoErrors" targetRef="ErrorEvent_Norm" />
+    <sequenceFlow id="Flow_ErrorEventToSub" sourceRef="ErrorEvent_Norm" targetRef="SubProcess_CorrectionByNorm" />
+    <sequenceFlow id="Flow_NoErrorToManager" sourceRef="Gateway_NoErrors" targetRef="Task_ApproveByManager" />
+    <sequenceFlow id="Flow_ApproveToEnd" sourceRef="Task_ApproveByManager" targetRef="EndEvent_Approved" />
+    <sequenceFlow id="Flow_ManagerReturnToSub2" sourceRef="Task_ApproveByManager" targetRef="ErrorEvent_ManagerReturn" />
+    <sequenceFlow id="Flow_Sub2ToParallel" sourceRef="SubProcess_ManagerRevision" targetRef="Parallel_Split" />
+    <sequenceFlow id="Flow_MessageEventToSub3" sourceRef="MessageEvent_CustomerChange" targetRef="SubProcess_CustomerCorrection" />
+    <sequenceFlow id="Flow_Sub3MinorToParallel" sourceRef="SubProcess_CustomerCorrection" targetRef="Parallel_Split" />
+    <sequenceFlow id="Flow_Sub3MajorToStart" sourceRef="SubProcess_CustomerCorrection" targetRef="Task_DevelopProject" />
+  </process>
+  
+  <message id="CustomerChangeRequest" name="ChangeRequest" />
+  
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
+      <!-- Здесь идут координаты элементов для визуального отображения. Для краткости опущены, но при импорте в редактор они сгенерируются автоматически. -->
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
